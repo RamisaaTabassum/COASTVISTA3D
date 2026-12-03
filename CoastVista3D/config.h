@@ -69,20 +69,14 @@ static const float HILL_Z_FAR = -300.0f;
 
 // Camera starts 20 metres before the nearby lamp.
 
-static const float CAM_START_X = -80.0f;
+// Day 4 - Temporary Streetlamp Close-up Test
 
+static const float CAM_START_X = -70.0f;
 static const float CAM_START_Y = 1.7f;
-
 static const float CAM_START_Z = 7.5f;
 
-// Camera rotation
-
-static const float CAM_START_YAW = 4.0f;
-
-// Look slightly upward to see the lamp head.
-
-static const float CAM_START_PITCH = 13.0f;
-
+static const float CAM_START_YAW = 5.0f;
+static const float CAM_START_PITCH = 24.0f;
 // --------------------------------------------------
 // SUN AND SKY
 // --------------------------------------------------
