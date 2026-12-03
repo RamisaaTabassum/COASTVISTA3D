@@ -4,6 +4,7 @@
 // Day 3: Trees, Lamp Posts, Hotels, Resorts and Restaurants.
 
 #include "scenery.h"
+#include "lighting.h"
 
 namespace
 {
@@ -384,14 +385,24 @@ void drawLampPost(float x, float z)
         0.62f, 1.12f
     );
 
-    // Warm lamp panel
-    colorHex(0xF5D98B);
+    // Day 4 (Nafija): make the bulb appear illuminated only at night.
+    // Emission makes the lamp panel bright even in dark ambient lighting.
+    const bool night = getCurrentLightingMode() == LightingMode::Night;
+    const GLfloat glow[4] = { 0.90f, 0.66f, 0.29f, 1.0f };
+    const GLfloat noGlow[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
 
+    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, night ? glow : noGlow);
+    colorHex(night ? 0xFFE6A0 : 0xF5D98B);
+
+    // A thin panel just below the metal lamp head, not hidden inside it.
     drawBox(
         -0.29f, 0.29f,
-        6.08f, 6.13f,
+        6.02f, 6.095f,
         0.70f, 1.05f
     );
+
+    // Reset emission: otherwise later buildings/trees might also glow.
+    glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, noGlow);
 
     glPopMatrix();
 }
