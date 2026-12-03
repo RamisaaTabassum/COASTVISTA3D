@@ -47,6 +47,20 @@ namespace
     int g_frames = 0;
     int g_fpsClockMs = 0;
 
+    // Day 4: camera input and movement configuration.
+    bool g_keys[256] = {};
+    bool g_mouseDragging = false;
+    bool g_mouseAnchorReady = false;
+    int g_lastMouseX = 0;
+    int g_lastMouseY = 0;
+    int g_mouseDragEvents = 0;
+
+    const float CAMERA_SPEED = 18.0f;        // units per second
+    const float MOUSE_SENSITIVITY = 0.18f;   // degrees per mouse pixel
+    const float CAMERA_MAX_PITCH = 85.0f;
+    const float CAMERA_MIN_Y = 0.7f;
+    const float CAMERA_MAX_Y = 120.0f;
+
     // Current lighting mode.
     LightingMode g_lightingMode = LightingMode::Day;
 
@@ -63,7 +77,75 @@ namespace
     inline float clamp01(float v)
     {
         return v < 0.0f ? 0.0f :
-               (v > 1.0f ? 1.0f : v);
+            (v > 1.0f ? 1.0f : v);
+    }
+
+    // ---------------------------------------------------------
+    // DAY 4: CAMERA HELPERS
+    // ---------------------------------------------------------
+
+    inline float clampf(float value, float lo, float hi)
+    {
+        return value < lo ? lo : (value > hi ? hi : value);
+    }
+
+    unsigned char normalizeKey(unsigned char key)
+    {
+        if (key >= 'A' && key <= 'Z')
+            return static_cast<unsigned char>(key - 'A' + 'a');
+        return key;
+    }
+
+    void clearMovementKeys()
+    {
+        for (int i = 0; i < 256; ++i)
+            g_keys[i] = false;
+    }
+
+    void resetCamera()
+    {
+        g_cam = { CAM_START_X, CAM_START_Y, CAM_START_Z,
+                  CAM_START_YAW, CAM_START_PITCH };
+        g_mouseDragging = false;
+        g_mouseAnchorReady = false;
+        clearMovementKeys();
+        glutPostRedisplay();
+    }
+
+    // Move horizontally in the direction the camera faces.
+    // Q and E change height without tilting the movement vector.
+    void updateCamera(float dt)
+    {
+        float forward = (g_keys['w'] ? 1.0f : 0.0f)
+            - (g_keys['s'] ? 1.0f : 0.0f);
+        float side = (g_keys['d'] ? 1.0f : 0.0f)
+            - (g_keys['a'] ? 1.0f : 0.0f);
+        float vertical = (g_keys['e'] ? 1.0f : 0.0f)
+            - (g_keys['q'] ? 1.0f : 0.0f);
+
+        float magnitude = sqrtf(forward * forward
+            + side * side + vertical * vertical);
+        if (magnitude <= 0.0f)
+            return;
+
+        // Keep diagonal motion the same speed as straight motion.
+        forward /= magnitude;
+        side /= magnitude;
+        vertical /= magnitude;
+
+        const float yaw = deg2rad(g_cam.yaw);
+        const float step = CAMERA_SPEED * dt;
+
+        g_cam.x += (cosf(yaw) * forward - sinf(yaw) * side) * step;
+        g_cam.z += (sinf(yaw) * forward + cosf(yaw) * side) * step;
+        g_cam.y += vertical * step;
+
+        // Prevent the camera from leaving the modeled scene entirely.
+        g_cam.x = clampf(g_cam.x, -WORLD_HALF_LENGTH + 5.0f,
+            WORLD_HALF_LENGTH - 5.0f);
+        g_cam.z = clampf(g_cam.z, WORLD_Z_LAND + 5.0f,
+            WORLD_Z_SEA - 5.0f);
+        g_cam.y = clampf(g_cam.y, CAMERA_MIN_Y, CAMERA_MAX_Y);
     }
 
     // ---------------------------------------------------------
@@ -73,16 +155,16 @@ namespace
     void getSkyColors(GLfloat horizon[3], GLfloat top[3])
     {
         static const GLfloat sunsetHorizon[3] =
-            { 0.98f, 0.42f, 0.20f };
+        { 0.98f, 0.42f, 0.20f };
 
         static const GLfloat sunsetTop[3] =
-            { 0.28f, 0.12f, 0.32f };
+        { 0.28f, 0.12f, 0.32f };
 
         static const GLfloat nightHorizon[3] =
-            { 0.015f, 0.025f, 0.08f };
+        { 0.015f, 0.025f, 0.08f };
 
         static const GLfloat nightTop[3] =
-            { 0.005f, 0.008f, 0.03f };
+        { 0.005f, 0.008f, 0.03f };
 
         const GLfloat* h = SKY_HORIZON;
         const GLfloat* t = SKY_TOP;
@@ -267,22 +349,29 @@ namespace
         int now = glutGet(GLUT_ELAPSED_TIME);
 
         float dt = (now - g_lastMs) / 1000.0f;
+        // Avoid a huge camera jump after a delayed frame.
+        dt = clampf(dt, 0.0f, 0.05f);
 
         g_lastMs = now;
+        updateCamera(dt);
         g_time += dt;
 
         ++g_frames;
 
         if (now - g_fpsClockMs >= 1000)
         {
-            char title[96];
+            char title[160];
 
+            // Day 4 diagnostics: see whether drag events arrive.
             std::snprintf(
                 title,
                 sizeof(title),
-                "%s | %d FPS",
+                "%s | %d FPS | Yaw %.1f Pitch %.1f | Drag %d",
                 WINDOW_TITLE,
-                g_frames
+                g_frames,
+                g_cam.yaw,
+                g_cam.pitch,
+                g_mouseDragEvents
             );
 
             glutSetWindowTitle(title);
@@ -301,33 +390,96 @@ namespace
 
     void keyboard(unsigned char key, int, int)
     {
-        if (key == 27)
+        if (key == 27) // Escape
         {
             glutLeaveMainLoop();
             return;
         }
 
+        key = normalizeKey(key);
         switch (key)
         {
         case '1':
             g_lightingMode = LightingMode::Day;
             break;
-
         case '2':
             g_lightingMode = LightingMode::Sunset;
             break;
-
         case '3':
             g_lightingMode = LightingMode::Night;
             break;
-
+        case 'r':
+            resetCamera();
+            break;
         default:
+            g_keys[key] = true;
             break;
         }
+        glutPostRedisplay();
+    }
+
+    void keyboardUp(unsigned char key, int, int)
+    {
+        g_keys[normalizeKey(key)] = false;
+    }
+
+    void handleCameraMouseButton(int button, int state, int x, int y)
+    {
+        if (button != GLUT_LEFT_BUTTON)
+            return;
+
+        g_mouseDragging = (state == GLUT_DOWN);
+        g_mouseAnchorReady = (state == GLUT_DOWN);
+        g_lastMouseX = x;
+        g_lastMouseY = y;
+    }
+
+    void handleCameraMouseMotion(int x, int y)
+    {
+        // GLUT calls this only while a mouse button is held.
+        // Do not guard with g_mouseDragging: missing a down event
+        // must not permanently disable mouse-look.
+        if (!g_mouseAnchorReady)
+        {
+            g_lastMouseX = x;
+            g_lastMouseY = y;
+            g_mouseAnchorReady = true;
+            return;
+        }
+
+        const int deltaX = x - g_lastMouseX;
+        const int deltaY = y - g_lastMouseY;
+
+        g_lastMouseX = x;
+        g_lastMouseY = y;
+
+        if (deltaX == 0 && deltaY == 0)
+            return;
+
+        ++g_mouseDragEvents;
+        g_cam.yaw += deltaX * MOUSE_SENSITIVITY;
+        g_cam.pitch -= deltaY * MOUSE_SENSITIVITY;
+        g_cam.pitch = clampf(g_cam.pitch,
+            -CAMERA_MAX_PITCH, CAMERA_MAX_PITCH);
+
+        // Avoid angle overflow after long sessions.
+        if (g_cam.yaw > 360.0f || g_cam.yaw < -360.0f)
+            g_cam.yaw = fmodf(g_cam.yaw, 360.0f);
 
         glutPostRedisplay();
     }
 
+    void mouseEntry(int state)
+    {
+        if (state == GLUT_LEFT)
+        {
+            g_mouseDragging = false;
+            g_mouseAnchorReady = false;
+            clearMovementKeys();
+        }
+    }
+
+    // ---------------------------------------------------------
     // ---------------------------------------------------------
     // OPENGL INITIALIZATION
     // ---------------------------------------------------------
@@ -351,6 +503,18 @@ namespace
         initializeSceneLighting();
     }
 
+} // namespace
+
+// Global GLUT callbacks. These definitions deliberately have external
+// linkage, matching the symbols referenced by main() and any declarations.
+void cameraMouseButton(int button, int state, int x, int y)
+{
+    handleCameraMouseButton(button, state, x, y);
+}
+
+void cameraMouseMotion(int x, int y)
+{
+    handleCameraMouseMotion(x, y);
 }
 
 // =============================================================
@@ -383,6 +547,11 @@ int main(int argc, char** argv)
     glutDisplayFunc(display);
     glutReshapeFunc(reshape);
     glutKeyboardFunc(keyboard);
+    glutKeyboardUpFunc(keyboardUp);
+    glutMouseFunc(cameraMouseButton);
+    glutMotionFunc(cameraMouseMotion);
+    glutEntryFunc(mouseEntry);
+    glutIgnoreKeyRepeat(1);
 
     g_lastMs = g_fpsClockMs =
         glutGet(GLUT_ELAPSED_TIME);
