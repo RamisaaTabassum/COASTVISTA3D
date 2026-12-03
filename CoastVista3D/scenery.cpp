@@ -5,6 +5,8 @@
 
 #include "scenery.h"
 #include "lighting.h"
+#include "config.h"
+#include <cmath>
 
 namespace
 {

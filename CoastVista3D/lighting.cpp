@@ -1,9 +1,6 @@
-// CoastVista 3D - lighting.cpp
-// Owner: Nafija Rahman
-// Day 3: Day, Sunset and Night lighting presets.
-// Day 4 (Nafija): Better lighting presets and two nearby night lamps.
-
 #include "lighting.h"
+#include "config.h"
+#include <cmath>
 
 namespace
 {
