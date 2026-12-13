@@ -1,6 +1,7 @@
 // CoastVista 3D - lighting.h
 // Owner: Nafija Rahman
-// Day 3: Day, Sunset and Night lighting presets.
+// Day 3: Day, Sunset and Night presets.
+// Day 4 (Nafija): Refined lighting and night streetlights.
 
 #pragma once
 
@@ -24,3 +25,5 @@ void applyLightingMode(LightingMode mode);
 void setDayLighting();
 void setSunsetLighting();
 void setNightLighting();
+// Used by scenery.cpp to show lamp glow only at night.
+LightingMode getCurrentLightingMode();
